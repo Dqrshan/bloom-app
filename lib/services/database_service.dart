@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
 import '../models/cycle.dart';
 import '../models/day_note.dart';
@@ -30,6 +32,15 @@ class DatabaseService {
 
   Future<Map<String, dynamic>> _getData() async {
     if (_cache != null) return _cache!;
+    if (kIsWeb) {
+      final prefs = await SharedPreferences.getInstance();
+      return _cache =
+          jsonDecode(
+                prefs.getString('bloom_data') ??
+                    '{"cycles":[],"notes":[],"conversations":[]}',
+              )
+              as Map<String, dynamic>;
+    }
     final path = await _dbPath;
     final file = File(path);
     if (!await file.exists()) {
@@ -51,6 +62,11 @@ class DatabaseService {
 
   Future<void> _saveData() async {
     if (_cache == null) return;
+    if (kIsWeb) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('bloom_data', jsonEncode(_cache));
+      return;
+    }
     final path = await _dbPath;
     final file = File(path);
     if (!await file.parent.exists()) {
@@ -88,7 +104,11 @@ class DatabaseService {
     final all = await getAllCycles();
     final d = DateTime(date.year, date.month, date.day);
     for (final c in all) {
-      final start = DateTime(c.startDate.year, c.startDate.month, c.startDate.day);
+      final start = DateTime(
+        c.startDate.year,
+        c.startDate.month,
+        c.startDate.day,
+      );
       if (start == d) return c;
     }
     return null;
@@ -98,7 +118,11 @@ class DatabaseService {
     final data = await _getData();
     final list = data['cycles'] as List;
 
-    final startDay = DateTime(cycle.startDate.year, cycle.startDate.month, cycle.startDate.day);
+    final startDay = DateTime(
+      cycle.startDate.year,
+      cycle.startDate.month,
+      cycle.startDate.day,
+    );
     final existingIdx = list.indexWhere((c) {
       final cStart = DateTime.fromMillisecondsSinceEpoch(c['startDate'] as int);
       return DateTime(cStart.year, cStart.month, cStart.day) == startDay;
@@ -114,7 +138,10 @@ class DatabaseService {
 
     final id = list.isEmpty
         ? 1
-        : ((list.map((c) => (c['id'] as int?) ?? 0).reduce((a, b) => a > b ? a : b)) + 1);
+        : ((list
+                  .map((c) => (c['id'] as int?) ?? 0)
+                  .reduce((a, b) => a > b ? a : b)) +
+              1);
     final withId = cycle.copyWith(id: id);
     list.add(withId.toMap());
     await _saveData();
@@ -173,7 +200,10 @@ class DatabaseService {
     final list = data['notes'] as List;
     final id = list.isEmpty
         ? 1
-        : ((list.map((n) => (n['id'] as int?) ?? 0).reduce((a, b) => a > b ? a : b)) + 1);
+        : ((list
+                  .map((n) => (n['id'] as int?) ?? 0)
+                  .reduce((a, b) => a > b ? a : b)) +
+              1);
     final withId = note.copyWith(id: id);
     list.add(withId.toMap());
     await _saveData();
@@ -207,7 +237,9 @@ class DatabaseService {
     final data = await _getData();
     final list = data['conversations'] as List? ?? [];
     return list
-        .map((c) => ChatConversation.fromMap(Map<String, dynamic>.from(c as Map)))
+        .map(
+          (c) => ChatConversation.fromMap(Map<String, dynamic>.from(c as Map)),
+        )
         .toList()
       ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
   }
@@ -232,10 +264,9 @@ class DatabaseService {
   Future<void> renameConversation(String id, String newTitle) async {
     final conv = await getConversationById(id);
     if (conv != null) {
-      await saveConversation(conv.copyWith(
-        title: newTitle,
-        updatedAt: DateTime.now(),
-      ));
+      await saveConversation(
+        conv.copyWith(title: newTitle, updatedAt: DateTime.now()),
+      );
     }
   }
 
@@ -245,14 +276,18 @@ class DatabaseService {
     await _saveData();
   }
 
-  Future<void> deleteChatMessage(String conversationId, String messageId) async {
+  Future<void> deleteChatMessage(
+    String conversationId,
+    String messageId,
+  ) async {
     final conv = await getConversationById(conversationId);
     if (conv != null) {
-      final updatedMessages = conv.messages.where((m) => m.id != messageId).toList();
-      await saveConversation(conv.copyWith(
-        messages: updatedMessages,
-        updatedAt: DateTime.now(),
-      ));
+      final updatedMessages = conv.messages
+          .where((m) => m.id != messageId)
+          .toList();
+      await saveConversation(
+        conv.copyWith(messages: updatedMessages, updatedAt: DateTime.now()),
+      );
     }
   }
 
@@ -276,9 +311,15 @@ class DatabaseService {
 
   Future<void> importAll(Map<String, dynamic> data) async {
     _cache = {
-      'cycles': (data['cycles'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList(),
-      'notes': (data['notes'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList(),
-      'conversations': (data['conversations'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList(),
+      'cycles': (data['cycles'] as List? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList(),
+      'notes': (data['notes'] as List? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList(),
+      'conversations': (data['conversations'] as List? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList(),
     };
     await _saveData();
   }
@@ -291,7 +332,9 @@ class DatabaseService {
     // Merge Cycles
     final rawCycles = incoming['cycles'] as List? ?? [];
     for (final raw in rawCycles) {
-      final incomingCycle = Cycle.fromMap(Map<String, dynamic>.from(raw as Map));
+      final incomingCycle = Cycle.fromMap(
+        Map<String, dynamic>.from(raw as Map),
+      );
       final incomingStartDay = DateTime(
         incomingCycle.startDate.year,
         incomingCycle.startDate.month,
@@ -299,7 +342,11 @@ class DatabaseService {
       );
 
       final matchIdx = currentCycles.indexWhere((c) {
-        final cStart = DateTime(c.startDate.year, c.startDate.month, c.startDate.day);
+        final cStart = DateTime(
+          c.startDate.year,
+          c.startDate.month,
+          c.startDate.day,
+        );
         return c.id == incomingCycle.id || cStart == incomingStartDay;
       });
 
@@ -318,8 +365,14 @@ class DatabaseService {
     // Merge Notes
     final rawNotes = incoming['notes'] as List? ?? [];
     for (final raw in rawNotes) {
-      final incomingNote = DayNote.fromMap(Map<String, dynamic>.from(raw as Map));
-      final noteDate = DateTime(incomingNote.date.year, incomingNote.date.month, incomingNote.date.day);
+      final incomingNote = DayNote.fromMap(
+        Map<String, dynamic>.from(raw as Map),
+      );
+      final noteDate = DateTime(
+        incomingNote.date.year,
+        incomingNote.date.month,
+        incomingNote.date.day,
+      );
 
       final matchIdx = currentNotes.indexWhere((n) {
         final nDate = DateTime(n.date.year, n.date.month, n.date.day);
