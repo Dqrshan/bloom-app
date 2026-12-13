@@ -313,7 +313,7 @@ class _MessageBubble extends StatelessWidget {
                   vertical: 12,
                 ),
                 decoration: BoxDecoration(
-                  color: p.period,
+                  color: p.periodContainer,
                   borderRadius: const BorderRadius.only(
                     topLeft: Radius.circular(18),
                     topRight: Radius.circular(18),
@@ -324,7 +324,7 @@ class _MessageBubble extends StatelessWidget {
                 child: Text(
                   message.text,
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    color: Colors.white,
+                    color: p.ink,
                     height: 1.45,
                   ),
                 ),

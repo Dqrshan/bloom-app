@@ -20,7 +20,6 @@ class SettingsScreen extends StatelessWidget {
     return Consumer<BloomProvider>(
       builder: (context, prov, _) {
         final p = BloomPalette.of(context);
-        final theme = Theme.of(context);
 
         return ListView(
           padding: const EdgeInsets.fromLTRB(
@@ -32,47 +31,6 @@ class SettingsScreen extends StatelessWidget {
           children: [
             const BloomPageHeader(title: 'Settings'),
             const SizedBox(height: 16),
-
-            // Identity
-            BloomDesign.card(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-              child: Row(
-                children: [
-                  Container(
-                    width: 46,
-                    height: 46,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [BloomColors.rose400, BloomColors.rose600],
-                      ),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: const Icon(
-                      Icons.local_florist,
-                      color: Colors.white,
-                      size: 24,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Bloom', style: theme.textTheme.titleLarge),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Private Couples’ Period Tracker • v1.0.0',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: p.muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 22),
 
             // Companion
             BloomDesign.groupLabel(context, 'BLOOM AI'),

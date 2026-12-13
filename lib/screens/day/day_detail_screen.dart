@@ -83,7 +83,7 @@ class _DayDetailScreenState extends State<DayDetailScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          DateFormat('EEEE, MMM d, yyyy').format(widget.date),
+          DateFormat('EEE, MMM d, yyyy').format(widget.date),
           style: theme.textTheme.titleLarge,
         ),
         actions: [
@@ -93,36 +93,35 @@ class _DayDetailScreenState extends State<DayDetailScreen> {
               tooltip: 'Delete Note',
               onPressed: _confirmDelete,
             ),
+          TextButton(onPressed: _save, child: const Text('Save')),
           const SizedBox(width: 4),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          BloomDesign.gutter,
-          12,
-          BloomDesign.gutter,
-          28,
-        ),
-        children: [
-          _buildFlowLevel(),
-          const SizedBox(height: 14),
-          _buildMood(),
-          const SizedBox(height: 14),
-          _buildCramps(),
-          const SizedBox(height: 14),
-          _buildSymptoms(),
-          const SizedBox(height: 14),
-          _buildRelief(),
-          const SizedBox(height: 14),
-          _buildNotes(),
-          const SizedBox(height: 24),
-          BloomDesign.primaryButton(
-            context,
-            label: 'Save Entry',
-            onPressed: _save,
-            icon: Icons.check_circle_outline,
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              BloomDesign.gutter,
+              12,
+              BloomDesign.gutter,
+              28,
+            ),
+            children: [
+              _buildFlowLevel(),
+              const SizedBox(height: 14),
+              _buildMood(),
+              const SizedBox(height: 14),
+              _buildCramps(),
+              const SizedBox(height: 14),
+              _buildSymptoms(),
+              const SizedBox(height: 14),
+              _buildNotes(),
+              const SizedBox(height: 14),
+              _buildRelief(),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

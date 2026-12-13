@@ -18,7 +18,8 @@ void main() {
       // tour must already be behind us.
       'bloom_has_launched': true,
     });
-    testDbPath = '${Directory.systemTemp.path}/test_bloom_widget_${DateTime.now().microsecondsSinceEpoch}.json';
+    testDbPath =
+        '${Directory.systemTemp.path}/test_bloom_widget_${DateTime.now().microsecondsSinceEpoch}.json';
     DatabaseService.setCustomPath(testDbPath);
   });
 
@@ -30,7 +31,33 @@ void main() {
     }
   });
 
-  testWidgets('App renders clean tabs and navigates smoothly', (WidgetTester tester) async {
+  testWidgets(
+    'Light dashboard adapts to phone and desktop under dark system settings',
+    (tester) async {
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      tester.view.physicalSize = const Size(360, 800);
+      await tester.pumpWidget(const BloomApp());
+      await tester.pumpAndSettle();
+      expect(
+        Theme.of(tester.element(find.text('Daily Note'))).brightness,
+        Brightness.light,
+      );
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.text('Daily check-in'), findsOneWidget);
+      tester.view.physicalSize = const Size(1024, 800);
+      await tester.pumpAndSettle();
+      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byTooltip('Next month'), findsOneWidget);
+    },
+  );
+
+  testWidgets('App renders clean tabs and navigates smoothly', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(const BloomApp());
     await tester.pumpAndSettle();
 

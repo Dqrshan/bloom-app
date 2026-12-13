@@ -8,14 +8,41 @@ import '../../theme/bloom_theme.dart';
 import '../../theme/design_system.dart';
 import '../day/day_detail_screen.dart';
 
-class NotesScreen extends StatelessWidget {
+class NotesScreen extends StatefulWidget {
   const NotesScreen({super.key});
+
+  @override
+  State<NotesScreen> createState() => _NotesScreenState();
+}
+
+class _NotesScreenState extends State<NotesScreen> {
+  final search = TextEditingController();
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Consumer<BloomProvider>(
       builder: (context, prov, _) {
-        final notes = [...prov.notes]..sort((a, b) => b.date.compareTo(a.date));
+        final query = search.text.trim().toLowerCase();
+        final notes =
+            prov.notes
+                .where(
+                  (n) =>
+                      query.isEmpty ||
+                      [
+                        n.content,
+                        n.mood,
+                        n.flowLevel,
+                        ...n.symptoms,
+                        DateFormat.yMMMMd().format(n.date),
+                      ].join(' ').toLowerCase().contains(query),
+                )
+                .toList()
+              ..sort((a, b) => b.date.compareTo(a.date));
         final p = BloomPalette.of(context);
 
         return Column(
@@ -46,15 +73,35 @@ class NotesScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 14),
+            if (prov.notes.isNotEmpty || search.text.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                child: TextField(
+                  controller: search,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    hintText: 'Search notes, moods or symptoms',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: search.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Clear search',
+                            icon: const Icon(Icons.close),
+                            onPressed: () => setState(search.clear),
+                          ),
+                  ),
+                ),
+              ),
             Expanded(
-              child: notes.isEmpty
+              child: notes.isEmpty && query.isNotEmpty
+                  ? const Center(child: Text('No matching notes'))
+                  : notes.isEmpty
                   ? BloomDesign.emptyState(
                       context,
                       icon: Icons.edit_note_rounded,
                       iconColor: p.notes,
                       title: 'No notes logged yet',
-                      subtitle:
-                          'Tap the button above or any day on the calendar to record mood, flow, symptoms, and daily thoughts.',
+                      subtitle: 'Tap + for today or choose a date in Calendar.',
                     )
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(

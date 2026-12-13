@@ -30,42 +30,42 @@ TextTheme _textTheme(BloomPalette p) {
   return TextTheme(
     displayLarge: _outfit(
       32,
-      800,
+      630,
       height: 1.12,
       letterSpacing: -0.8,
       color: p.ink,
     ),
     displayMedium: _outfit(
       28,
-      700,
+      590,
       height: 1.15,
       letterSpacing: -0.6,
       color: p.ink,
     ),
     displaySmall: _outfit(
       24,
-      700,
+      590,
       height: 1.2,
       letterSpacing: -0.4,
       color: p.ink,
     ),
     headlineLarge: _outfit(
       22,
-      700,
+      590,
       height: 1.25,
       letterSpacing: -0.3,
       color: p.ink,
     ),
     headlineMedium: _outfit(
       20,
-      700,
+      590,
       height: 1.3,
       letterSpacing: -0.2,
       color: p.ink,
     ),
     headlineSmall: _outfit(
       18,
-      700,
+      590,
       height: 1.3,
       letterSpacing: -0.2,
       color: p.ink,
@@ -111,7 +111,7 @@ ThemeData _base(BloomPalette p, Brightness brightness) {
         onSecondary: isDark ? const Color(0xFF33101C) : Colors.white,
         secondaryContainer: isDark
             ? const Color(0xFF452030)
-            : BloomColors.rose100,
+            : BloomColors.rose50,
         onSecondaryContainer: isDark ? BloomColors.rose50 : BloomColors.rose700,
         tertiary: p.notes,
         onTertiary: isDark ? const Color(0xFF231B38) : Colors.white,
@@ -172,7 +172,7 @@ ThemeData _base(BloomPalette p, Brightness brightness) {
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: text.titleLarge,
+      titleTextStyle: text.headlineMedium,
       iconTheme: IconThemeData(color: p.ink),
       systemOverlayStyle: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -201,10 +201,10 @@ ThemeData _base(BloomPalette p, Brightness brightness) {
       backgroundColor: p.surface,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      height: 72,
+      height: 68,
       indicatorColor: isDark
           ? BloomColors.rose700.withValues(alpha: 0.55)
-          : BloomColors.rose100,
+          : BloomColors.rose50,
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       iconTheme: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
@@ -219,33 +219,33 @@ ThemeData _base(BloomPalette p, Brightness brightness) {
           12,
           selected ? 600 : 500,
           letterSpacing: 0.1,
-          color: selected ? p.ink : p.muted,
+          color: selected ? scheme.primary : p.muted,
         );
       }),
     ),
     dividerTheme: DividerThemeData(color: p.divider, thickness: 1, space: 1),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: p.surfaceAlt,
+      fillColor: p.surfaceHigh,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide.none,
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: scheme.primary, width: 2),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: scheme.error, width: 1.5),
       ),
       focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: scheme.error, width: 2),
       ),
       hintStyle: _outfit(15, 400, color: p.muted),
@@ -292,7 +292,7 @@ ThemeData _base(BloomPalette p, Brightness brightness) {
       backgroundColor: p.surfaceAlt,
       selectedColor: isDark
           ? BloomColors.rose700.withValues(alpha: 0.55)
-          : BloomColors.rose100,
+          : BloomColors.rose50,
       side: BorderSide(color: p.divider, width: 1),
       labelStyle: _outfit(13, 600, color: p.inkLight),
       secondaryLabelStyle: _outfit(
@@ -309,7 +309,7 @@ ThemeData _base(BloomPalette p, Brightness brightness) {
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      titleTextStyle: text.titleLarge,
+      titleTextStyle: text.headlineMedium,
       contentTextStyle: text.bodyMedium,
     ),
     snackBarTheme: SnackBarThemeData(

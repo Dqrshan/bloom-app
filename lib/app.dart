@@ -25,8 +25,7 @@ class BloomApp extends StatelessWidget {
       child: MaterialApp(
         title: 'Bloom',
         theme: bloomTheme(),
-        darkTheme: bloomDarkTheme(),
-        themeMode: ThemeMode.system,
+        themeMode: ThemeMode.light,
         debugShowCheckedModeBanner: false,
         home: const _AppEntry(),
         onGenerateRoute: _onGenerateRoute,
@@ -174,7 +173,7 @@ class _MainShellState extends State<MainShell> {
     NavigationDestination(
       icon: Icon(Icons.home_outlined),
       selectedIcon: Icon(Icons.home),
-      label: 'Home',
+      label: 'Today',
     ),
     NavigationDestination(
       icon: Icon(Icons.calendar_month_outlined),
@@ -200,6 +199,84 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 820;
+    final content = _TabHost(index: _index, builders: _tabs);
+    if (wide) {
+      return Scaffold(
+        body: SafeArea(
+          child: Row(
+            children: [
+              Material(
+                color: Colors.white,
+                child: SizedBox(
+                  width: MediaQuery.sizeOf(context).width < 960 ? 160 : 194,
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 32,
+                    ),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(left: 12, bottom: 40),
+                        child: Row(
+                          children: [
+                            const BloomMark(size: 34),
+                            const SizedBox(width: 10),
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  'Bloom',
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.displaySmall,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      for (var i = 0; i < _destinations.length; i++)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                            ),
+                            horizontalTitleGap: 8,
+                            minLeadingWidth: 22,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            selected: _index == i,
+                            selectedTileColor: BloomColors.rose50,
+                            leading: _destinations[i].icon,
+                            title: Text(_destinations[i].label),
+                            onTap: () => setState(() => _index = i),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: _index == 0 ? 1100 : 720,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 24),
+                      child: content,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     final brightness = Theme.of(context).brightness;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -213,10 +290,7 @@ class _MainShellState extends State<MainShell> {
             : Brightness.light,
       ),
       child: Scaffold(
-        body: SafeArea(
-          bottom: false,
-          child: _TabHost(index: _index, builders: _tabs),
-        ),
+        body: SafeArea(bottom: false, child: content),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _index,
           onDestinationSelected: (i) => setState(() => _index = i),

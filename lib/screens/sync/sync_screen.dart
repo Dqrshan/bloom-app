@@ -59,25 +59,25 @@ class _SyncScreenState extends State<SyncScreen> {
           children: [
             const BloomPageHeader(
               title: 'Partner Sync',
-              subtitle: 'AES-256 encrypted peer-to-peer relay',
+              subtitle: 'End-to-end encrypted',
             ),
             const SizedBox(height: 16),
 
             // Relay status
             BloomDesign.card(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
               child: Column(
                 children: [
                   Container(
-                    width: 76,
-                    height: 76,
+                    width: 48,
+                    height: 48,
                     decoration: BoxDecoration(
                       color: _statusColor(state, p).withValues(alpha: 0.12),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
                       _statusIcon(state),
-                      size: 34,
+                      size: 24,
                       color: _statusColor(state, p),
                     ),
                   ),
@@ -93,7 +93,7 @@ class _SyncScreenState extends State<SyncScreen> {
                     OutlinedButton.icon(
                       onPressed: () => sync.connect(),
                       icon: const Icon(Icons.refresh, size: 16),
-                      label: const Text('Reconnect Relay'),
+                      label: const Text('Reconnect'),
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size(0, 44),
                         shape: RoundedRectangleBorder(

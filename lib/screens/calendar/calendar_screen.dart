@@ -12,7 +12,8 @@ import '../../widgets/log_period_dialog.dart';
 import '../day/day_detail_screen.dart';
 
 class CalendarScreen extends StatefulWidget {
-  const CalendarScreen({super.key});
+  final bool embedded;
+  const CalendarScreen({super.key, this.embedded = false});
 
   @override
   State<CalendarScreen> createState() => _CalendarScreenState();
@@ -51,58 +52,71 @@ class _CalendarScreenState extends State<CalendarScreen> {
           child: SizedBox(
             width: contentWidth,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(
-                BloomDesign.gutter,
-                12,
-                BloomDesign.gutter,
-                24,
-              ),
-              children: [
-                BloomPageHeader(
-                  title: 'Calendar',
-                  actions: [
-                    IconButton(
-                      icon: Icon(
-                        Icons.picture_as_pdf_outlined,
-                        color: p.period,
-                      ),
-                      tooltip: 'Share PDF Report',
-                      onPressed: () => _sharePdfReport(context, prov),
+              padding: widget.embedded
+                  ? EdgeInsets.zero
+                  : const EdgeInsets.fromLTRB(
+                      BloomDesign.gutter,
+                      12,
+                      BloomDesign.gutter,
+                      24,
                     ),
-                    const SizedBox(width: 4),
-                    SizedBox(
-                      height: 40,
-                      child: ElevatedButton.icon(
-                        onPressed: () => LogPeriodDialog.show(context),
-                        icon: const Icon(Icons.water_drop_rounded, size: 15),
-                        label: const Text('Log Period'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: p.period,
-                          foregroundColor: p.onAccent,
-                          elevation: 0,
-                          shadowColor: Colors.transparent,
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          minimumSize: const Size(0, 40),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          textStyle: theme.textTheme.labelMedium?.copyWith(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            fontVariations: const [FontVariation('wght', 600)],
-                            color: p.onAccent,
+              children: [
+                if (!widget.embedded)
+                  BloomPageHeader(
+                    title: 'Calendar',
+
+                    actions: [
+                      IconButton(
+                        icon: Icon(
+                          Icons.picture_as_pdf_outlined,
+                          color: p.period,
+                        ),
+                        tooltip: 'Share PDF Report',
+                        onPressed: () => _sharePdfReport(context, prov),
+                      ),
+                      const SizedBox(width: 4),
+                      SizedBox(
+                        height: 40,
+                        child: ElevatedButton.icon(
+                          onPressed: () => LogPeriodDialog.show(context),
+                          icon: const Icon(Icons.water_drop_rounded, size: 15),
+                          label: const Text('Log Period'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: p.period,
+                            foregroundColor: p.onAccent,
+                            elevation: 0,
+                            shadowColor: Colors.transparent,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            minimumSize: const Size(0, 40),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            textStyle: theme.textTheme.labelMedium?.copyWith(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              fontVariations: const [
+                                FontVariation('wght', 600),
+                              ],
+                              color: p.onAccent,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
+                    ],
+                  ),
+                if (!widget.embedded) const SizedBox(height: 16),
 
                 BloomDesign.card(
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
                   child: Column(
                     children: [
+                      if (year != DateTime.now().year ||
+                          month != DateTime.now().month)
+                        TextButton(
+                          onPressed: () =>
+                              setState(() => _focusedMonth = DateTime.now()),
+                          child: const Text('Back to today'),
+                        ),
                       // Month navigation
                       Row(
                         children: [
@@ -282,7 +296,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               const SizedBox(height: 12),
               ListTile(
                 leading: Icon(Icons.edit_note_rounded, color: p.notes),
-                title: const Text('Add / View Daily Notes'),
+                title: const Text('Daily note'),
                 subtitle: const Text('Log mood, flow, symptoms, and thoughts'),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -296,8 +310,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
               const Divider(height: 1, indent: 56, endIndent: 20),
               ListTile(
                 leading: Icon(Icons.water_drop_rounded, color: p.period),
-                title: const Text('Log Period Starting on this Date'),
-                subtitle: const Text('Set start & end dates for this period'),
+                title: const Text('Log a period'),
+                subtitle: const Text('Choose the start and end dates'),
                 onTap: () {
                   Navigator.pop(ctx);
                   LogPeriodDialog.show(context, initialDate: date);
@@ -356,7 +370,7 @@ class _DayCell extends StatelessWidget {
     }
 
     if (isFuture && !isPredicted && !isFertile) {
-      textColor = p.muted.withValues(alpha: 0.55);
+      textColor = p.muted;
     }
 
     final diameter = math.min(38.0, MediaQuery.sizeOf(context).width * 0.09);

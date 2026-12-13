@@ -15,8 +15,8 @@ class BloomDesign {
   static const double gutter = 20;
 
   static const double radiusSm = 10;
-  static const double radiusMd = 16;
-  static const double radiusLg = 24;
+  static const double radiusMd = 14;
+  static const double radiusLg = 18;
   static const double radiusPill = 999;
 
   /// Flat surface. Hairline outline, no shadow — shadow is reserved for the
@@ -46,7 +46,7 @@ class BloomDesign {
         label,
         style: Theme.of(
           context,
-        ).textTheme.labelSmall?.copyWith(color: p.muted, letterSpacing: 0.9),
+        ).textTheme.labelSmall?.copyWith(color: p.muted, letterSpacing: 0.55),
       ),
     );
   }
@@ -274,7 +274,7 @@ class BloomPageHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: theme.textTheme.headlineSmall),
+              Text(title, style: theme.textTheme.displaySmall),
               if (subtitle != null) ...[
                 const SizedBox(height: 2),
                 Text(
@@ -315,54 +315,6 @@ class BloomGroup extends StatelessWidget {
       child: Padding(
         padding: padding,
         child: Column(children: children),
-      ),
-    );
-  }
-}
-
-/// A single metric. Value leads, label follows — never the reverse.
-class BloomMetricTile extends StatelessWidget {
-  final String value;
-  final String label;
-  final Color color;
-
-  const BloomMetricTile({
-    super.key,
-    required this.value,
-    required this.label,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final p = BloomPalette.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(BloomDesign.radiusMd),
-        border: Border.all(color: p.divider, width: 1),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            value,
-            style: Theme.of(
-              context,
-            ).textTheme.titleLarge?.copyWith(color: color),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: p.muted),
-          ),
-        ],
       ),
     );
   }
