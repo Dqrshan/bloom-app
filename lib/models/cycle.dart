@@ -44,7 +44,32 @@ class Cycle {
         updatedAt: DateTime.fromMillisecondsSinceEpoch(m['updatedAt'] as int),
       );
 
+  // Compare calendar dates, independent of time of day and DST transitions.
+  static int daysBetween(DateTime start, DateTime end) {
+    DateTime day(DateTime d) => DateTime.utc(d.year, d.month, d.day);
+    return day(end).difference(day(start)).inDays;
+  }
+
+  /// Derive intervals on read so backfills, edits and legacy data all agree.
+  static List<Cycle> history(Iterable<Cycle> records) {
+    final sorted = records.toList()
+      ..sort((a, b) => b.startDate.compareTo(a.startDate));
+    DateTime? next;
+    for (var i = 0; i < sorted.length; i++) {
+      final c = sorted[i];
+      if (i > 0 && daysBetween(c.startDate, sorted[i - 1].startDate) > 0) {
+        next = sorted[i - 1].startDate;
+      }
+      sorted[i] = c.copyWith(
+        clearCycleLength: next == null,
+        cycleLength: next == null ? null : daysBetween(c.startDate, next),
+      );
+    }
+    return sorted;
+  }
+
   Cycle copyWith({
+    bool clearCycleLength = false,
     int? id,
     DateTime? startDate,
     DateTime? endDate,
@@ -58,7 +83,7 @@ class Cycle {
         id: id ?? this.id,
         startDate: startDate ?? this.startDate,
         endDate: endDate ?? this.endDate,
-        cycleLength: cycleLength ?? this.cycleLength,
+        cycleLength: clearCycleLength ? null : cycleLength ?? this.cycleLength,
         periodLength: periodLength ?? this.periodLength,
         notes: notes ?? this.notes,
         createdAt: createdAt ?? this.createdAt,

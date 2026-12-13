@@ -79,10 +79,9 @@ class DatabaseService {
   Future<List<Cycle>> getAllCycles() async {
     final data = await _getData();
     final list = data['cycles'] as List? ?? [];
-    return list
-        .map((c) => Cycle.fromMap(Map<String, dynamic>.from(c as Map)))
-        .toList()
-      ..sort((a, b) => b.startDate.compareTo(a.startDate));
+    return Cycle.history(
+      list.map((c) => Cycle.fromMap(Map<String, dynamic>.from(c as Map))),
+    );
   }
 
   Future<List<Cycle>> getRecentCycles(int limit) async {
@@ -303,7 +302,7 @@ class DatabaseService {
     return {
       'version': 1,
       'exportedAt': DateTime.now().millisecondsSinceEpoch,
-      'cycles': data['cycles'] ?? [],
+      'cycles': (await getAllCycles()).map((c) => c.toMap()).toList(),
       'notes': data['notes'] ?? [],
       'conversations': data['conversations'] ?? [],
     };

@@ -33,8 +33,7 @@ class PdfExportService {
     final muted = PdfColor.fromHex('#686471');
     final rose = PdfColor.fromHex('#A34363');
     final rule = PdfColor.fromHex('#E8E4E8');
-    final history = [...cycles]
-      ..sort((a, b) => b.startDate.compareTo(a.startDate));
+    final history = Cycle.history(cycles);
     final entries = [...notes]..sort((a, b) => b.date.compareTo(a.date));
     final date = DateFormat('MMM d, yyyy', 'en_US');
     final today = date.format(DateTime.now());
@@ -205,7 +204,7 @@ class PdfExportService {
               : c.endDate == null
               ? days(c.daysSinceStart)
               : '—',
-          c.cycleLength == null ? '—' : days(c.cycleLength!),
+          c.cycleLength == null ? 'Pending' : days(c.cycleLength!),
         ]),
         if (c.notes.trim().isNotEmpty) ...[
           await paragraph(c.notes.trim()),

@@ -167,7 +167,7 @@ class BloomProvider extends ChangeNotifier {
     _cycles = await _db.getAllCycles();
     _notes = await _db.getAllNotes();
     _conversations = await _db.getAllConversations();
-    _latestCycle = await _db.getLatestCycle();
+    _latestCycle = _cycles.firstOrNull;
 
     if (_currentConversation != null) {
       _currentConversation = await _db.getConversationById(_currentConversation!.id);
@@ -239,7 +239,7 @@ class BloomProvider extends ChangeNotifier {
         _latestCycle!.startDate.day,
       );
       if (day.isAfter(prevStart)) {
-        final diff = day.difference(prevStart).inDays;
+        final diff = Cycle.daysBetween(prevStart, day);
         await _db.updateCycle(_latestCycle!.copyWith(
           endDate: day.subtract(const Duration(days: 1)),
           periodLength: diff <= 0 ? 1 : diff,
@@ -263,7 +263,7 @@ class BloomProvider extends ChangeNotifier {
 
     if (endDate != null) {
       endDay = DateTime(endDate.year, endDate.month, endDate.day);
-      final diff = endDay.difference(startDay).inDays + 1;
+      final diff = Cycle.daysBetween(startDay, endDay) + 1;
       calculatedPeriodLength = diff > 0 ? diff : 1;
     } else if (periodLength != null) {
       endDay = startDay.add(Duration(days: periodLength - 1));
@@ -293,12 +293,11 @@ class BloomProvider extends ChangeNotifier {
     if (_latestCycle == null || _latestCycle!.endDate != null) return;
     final today = DateTime.now();
     final day = DateTime(today.year, today.month, today.day);
-    final rawDiff = day.difference(_latestCycle!.startDate).inDays;
+    final rawDiff = Cycle.daysBetween(_latestCycle!.startDate, day) + 1;
     final periodLength = rawDiff <= 0 ? 1 : rawDiff;
     await _db.updateCycle(_latestCycle!.copyWith(
       endDate: day,
       periodLength: periodLength,
-      cycleLength: periodLength + averageCycleLength,
     ));
     await loadData();
   }

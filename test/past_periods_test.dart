@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:bloom/models/cycle.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bloom/services/bloom_provider.dart';
@@ -29,6 +30,26 @@ void main() {
   });
 
   group('Past Period Logging Tests', () {
+    test('rebuilds stale lengths and recalculates after backfill, edit and deletion', () async {
+      final db = DatabaseService();
+      final nov = DateTime(2026, 11, 27);
+      final oct = DateTime(2026, 10, 19);
+      await db.insertCycle(Cycle(startDate: nov, cycleLength: 41));
+      await db.insertCycle(Cycle(startDate: oct, cycleLength: 37));
+      await provider.logPastPeriod(startDate: DateTime(2026, 7, 14), periodLength: 5);
+      await provider.logPastPeriod(startDate: DateTime(2026, 8, 27), periodLength: 5);
+      expect(provider.cycles.map((c) => c.cycleLength), [null, 39, 53, 44]);
+      expect(provider.averageCycleLength, 45);
+      expect(provider.predictedNextStart, DateTime(2027, 1, 11));
+      final edited = provider.cycles[1].copyWith(startDate: DateTime(2026, 10, 20));
+      await db.updateCycle(edited);
+      expect((await db.getAllCycles()).map((c) => c.cycleLength), [null, 38, 54, 44]);
+      await provider.deleteCycle(edited.id!);
+      expect(provider.cycles.map((c) => c.cycleLength), [null, 92, 44]);
+      await provider.deleteCycle(provider.cycles.first.id!);
+      expect(provider.cycles.map((c) => c.cycleLength), [null, 44]);
+    });
+
     test('startPeriod called multiple times today does not create duplicate cycles', () async {
       await provider.startPeriod();
       expect(provider.totalCycles, equals(1));
