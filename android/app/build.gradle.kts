@@ -6,6 +6,7 @@ plugins {
 }
 
 android {
+    packaging { jniLibs.useLegacyPackaging = true }
     namespace = "com.bloom.bloom"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
