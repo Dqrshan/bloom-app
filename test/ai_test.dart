@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -40,6 +43,28 @@ void main() {
       expect(ai.model, equals(AIService.defaultModel));
     });
 
+    test('upgrades the previous default and sends Nemotron chat requests', () async {
+      const model = 'nvidia/nemotron-3.5-bolt-e4b';
+      SharedPreferences.setMockInitialValues({
+        'bloom_ai_model': 'openai/gpt-oss-20b',
+        'bloom_ai_api_key': 'test-key',
+      });
+      final ai = AIService();
+      await ai.init();
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('bloom_ai_model'), model);
+      final reply = await http.runWithClient(
+        () => ai.askBloomAI('Test', []),
+        () => MockClient((request) async {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          expect(body['model'], model);
+          expect(body.containsKey('reasoning_effort'), isFalse);
+          return http.Response('{"choices":[{"message":{"content":"OK"}}]}', 200);
+        }),
+      );
+      expect(reply, 'OK');
+    });
+
     test('AIService allows updating API key and model', () async {
       final ai = AIService();
       await ai.init();
@@ -48,6 +73,7 @@ void main() {
       expect(ai.apiKey, equals('custom-key-12345'));
 
       await ai.setModel('meta/llama-3.1-8b-instruct');
+      await ai.init();
       expect(ai.model, equals('meta/llama-3.1-8b-instruct'));
     });
 

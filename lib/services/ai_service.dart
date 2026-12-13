@@ -15,12 +15,8 @@ class AIService {
   /// holding this exact value was never a user's own choice — it is just the
   /// old default, and must not keep the app pinned to a dead model.
   static const String retiredModel = 'meta/llama-3.2-11b-vision-instruct';
-  /// Text-only: Bloom never sends an image, so the old vision model only added
-  /// cost and latency. Verified live against integrate.api.nvidia.com on
-  /// 2026-11-08 — most models still listed in NVIDIA's docs (llama-3.x,
-  /// llama-3.3-70b, gpt-oss-120b, qwen3-next, mistral-nemotron, kimi) answer
-  /// 410 Gone.
-  static const String defaultModel = 'openai/gpt-oss-20b';
+  static const String defaultModel = 'nvidia/nemotron-3.5-bolt-e4b';
+  static const _previousDefaults = {retiredModel, 'openai/gpt-oss-20b'};
   static const String endpoint =
       String.fromEnvironment('BLOOM_AI_ENDPOINT', defaultValue: 'https://integrate.api.nvidia.com/v1/chat/completions');
 
@@ -34,11 +30,9 @@ class AIService {
     final prefs = await SharedPreferences.getInstance();
     _apiKey = prefs.getString('bloom_ai_api_key') ?? defaultApiKey;
 
-    // Only a stored value that differs from the retired default counts as a
-    // deliberate choice; anything else is the old shipped default and is
-    // migrated forward in memory and on disk.
+    // Upgrade saved defaults while preserving custom model IDs.
     final stored = prefs.getString('bloom_ai_model');
-    if (stored != null && stored.isNotEmpty && stored != retiredModel) {
+    if (stored != null && stored.isNotEmpty && !_previousDefaults.contains(stored)) {
       _model = stored;
     } else {
       _model = defaultModel;
@@ -77,11 +71,6 @@ class AIService {
         'messages': messages,
         'temperature': temperature,
         'max_tokens': maxTokens,
-        // The default model is reasoning-capable: it returns the answer in
-        // `content` and its thinking in a separate `reasoning_content` field.
-        // At the default medium effort the reasoning eats the short token
-        // budget Bloom uses and the answer comes back empty.
-        'reasoning_effort': 'low',
       }),
     );
 
