@@ -1,4 +1,5 @@
-import 'dart:typed_data';
+import 'dart:ui' as ui;
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
@@ -16,262 +17,279 @@ class PdfExportService {
     int? currentDay,
     bool isOnPeriod = false,
   }) async {
-    final pdf = pw.Document();
+    final regular = await rootBundle.load('assets/fonts/Report400.ttf');
+    final bold = await rootBundle.load('assets/fonts/Report600.ttf');
+    final logo = pw.MemoryImage(
+      (await rootBundle.load('assets/mark.png')).buffer.asUint8List(),
+    );
+    final pdf = pw.Document(
+      title: 'Bloom cycle report',
+      theme: pw.ThemeData.withFont(
+        base: pw.Font.ttf(regular),
+        bold: pw.Font.ttf(bold),
+      ),
+    );
+    final ink = PdfColor.fromHex('#34313C');
+    final muted = PdfColor.fromHex('#686471');
+    final rose = PdfColor.fromHex('#A34363');
+    final rule = PdfColor.fromHex('#E8E4E8');
+    final history = [...cycles]
+      ..sort((a, b) => b.startDate.compareTo(a.startDate));
+    final entries = [...notes]..sort((a, b) => b.date.compareTo(a.date));
+    final date = DateFormat('MMM d, yyyy', 'en_US');
+    final today = date.format(DateTime.now());
+    String days(int count) => '$count ${count == 1 ? 'day' : 'days'}';
+    pw.TextStyle style(double size, {PdfColor? color, bool strong = false}) =>
+        pw.TextStyle(
+          fontSize: size,
+          color: color ?? ink,
+          fontWeight: strong ? pw.FontWeight.bold : pw.FontWeight.normal,
+        );
+    pw.Widget text(
+      String value, {
+      double size = 11,
+      PdfColor? color,
+      bool strong = false,
+    }) => pw.Text(
+      value,
+      style: style(size, color: color, strong: strong),
+    );
+    pw.Widget gap(double h) => pw.SizedBox(height: h);
+    pw.Widget line() => pw.Container(height: .65, color: rule);
+    pw.Widget metric(String label, String value) => pw.Expanded(
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          text(label, size: 10, color: muted),
+          gap(4),
+          text(value, size: 17, strong: true),
+        ],
+      ),
+    );
+    pw.Widget row(List<String> values, {bool heading = false}) => pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(vertical: 8),
+      child: pw.Row(
+        children: [
+          for (final v in values)
+            pw.Expanded(
+              child: text(
+                v,
+                size: heading ? 10 : 11,
+                color: heading ? muted : ink,
+                strong: heading,
+              ),
+            ),
+        ],
+      ),
+    );
+    // Keep supported characters selectable. Flutter can shape additional
+    // scripts and emoji with device fonts when Outfit lacks a glyph.
+    final glyphs = TtfParser(regular).charToGlyphIndexMap;
+    final fallback = <String, pw.MemoryImage>{};
+    Future<pw.Widget> paragraph(String input) async {
+      final spans = <pw.InlineSpan>[];
+      final plain = StringBuffer();
+      void flush() {
+        if (plain.isEmpty) return;
+        spans.add(pw.TextSpan(text: plain.toString()));
+        plain.clear();
+      }
 
-    final primaryColor = PdfColor.fromHex('#E05368');
-    final secondaryColor = PdfColor.fromHex('#9B8AB4');
-    final darkInk = PdfColor.fromHex('#2E282A');
-    final mutedGray = PdfColor.fromHex('#8C8285');
-    final lightBg = PdfColor.fromHex('#FFF5F6');
-    final borderColor = PdfColor.fromHex('#F0E6E8');
+      for (final match in RegExp(
+        r'\S+|\s+',
+      ).allMatches(input.replaceAll('\r', '').replaceAll('\t', '    '))) {
+        final word = match.group(0)!;
+        if (word.trim().isEmpty || word.runes.every(glyphs.containsKey)) {
+          plain.write(word);
+          continue;
+        }
+        flush();
+        var bitmap = fallback[word];
+        if (bitmap == null) {
+          final painter = TextPainter(
+            text: TextSpan(
+              text: word,
+              style: const TextStyle(fontSize: 42, color: Color(0xff56515e)),
+            ),
+            textDirection: ui.TextDirection.ltr,
+          )..layout(maxWidth: 1960);
+          final recorder = ui.PictureRecorder();
+          painter.paint(Canvas(recorder), Offset.zero);
+          final picture = recorder.endRecording();
+          final image = await picture.toImage(
+            painter.width.ceil() + 2,
+            painter.height.ceil(),
+          );
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          bitmap = fallback[word] = pw.MemoryImage(bytes!.buffer.asUint8List());
+          image.dispose();
+          picture.dispose();
+          painter.dispose();
+        }
+        spans.add(
+          pw.WidgetSpan(
+            child: pw.Image(
+              bitmap,
+              width: bitmap.width! / 4,
+              height: bitmap.height! / 4,
+            ),
+          ),
+        );
+      }
+      flush();
+      return pw.RichText(
+        overflow: pw.TextOverflow.span,
+        text: pw.TextSpan(
+          style: style(10.5, color: muted).copyWith(lineSpacing: 3),
+          children: spans,
+        ),
+      );
+    }
 
+    final body = <pw.Widget>[
+      text('Cycle report', size: 28, strong: true),
+      gap(8),
+      if (currentDay != null)
+        text(
+          isOnPeriod
+              ? 'Period in progress  ·  Day $currentDay'
+              : 'Cycle day $currentDay',
+          color: rose,
+          strong: true,
+        ),
+      gap(22),
+      line(),
+      gap(15),
+      pw.Row(
+        children: [
+          metric('Cycles logged', '${history.length}'),
+          metric(
+            'Average cycle',
+            history.any((c) => c.cycleLength != null)
+                ? days(averageCycleLength)
+                : '—',
+          ),
+          metric(
+            'Average period',
+            history.any((c) => c.periodLength != null)
+                ? days(averagePeriodLength)
+                : '—',
+          ),
+        ],
+      ),
+      gap(15),
+      line(),
+      gap(26),
+      text('Period history', size: 16, strong: true),
+      gap(6),
+      if (history.isEmpty)
+        text('No periods recorded.', color: muted)
+      else ...[
+        row([
+          'Start date',
+          'End date',
+          'Period length',
+          'Cycle length',
+        ], heading: true),
+        line(),
+      ],
+    ];
+    for (final c in history) {
+      body.addAll([
+        pw.NewPage(freeSpace: c.notes.trim().isEmpty ? 32 : 54),
+        row([
+          date.format(c.startDate),
+          c.endDate == null ? 'Ongoing' : date.format(c.endDate!),
+          c.periodLength != null
+              ? days(c.periodLength!)
+              : c.endDate == null
+              ? days(c.daysSinceStart)
+              : '—',
+          c.cycleLength == null ? '—' : days(c.cycleLength!),
+        ]),
+        if (c.notes.trim().isNotEmpty) ...[
+          await paragraph(c.notes.trim()),
+          gap(7),
+        ],
+        line(),
+      ]);
+    }
+    if (entries.isNotEmpty) {
+      body.addAll([
+        pw.NewPage(freeSpace: 135),
+        gap(26),
+        pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+          children: [
+            text('Daily notes', size: 16, strong: true),
+            text(
+              entries.length > 20
+                  ? '20 most recent entries'
+                  : '${entries.length} ${entries.length == 1 ? 'entry' : 'entries'}',
+              size: 10,
+              color: muted,
+            ),
+          ],
+        ),
+        gap(10),
+        line(),
+      ]);
+      for (final n in entries.take(20)) {
+        final details = [
+          if (n.mood?.isNotEmpty == true) _getMoodLabel(n.mood!),
+          if (n.flowLevel != null) 'Flow: ${n.flowLevel}',
+          'Cramps: ${n.crampsSeverity}/10',
+          ...n.symptoms,
+        ].join('   ·   ');
+        body.addAll([
+          pw.NewPage(freeSpace: 74),
+          gap(10),
+          text(date.format(n.date), strong: true, color: rose),
+          gap(4),
+          await paragraph(details),
+          if (n.content.trim().isNotEmpty) ...[
+            gap(3),
+            await paragraph(n.content.trim()),
+          ],
+          gap(10),
+          line(),
+        ]);
+      }
+    }
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(36),
-        header: (pw.Context context) {
-          return pw.Container(
-            padding: const pw.EdgeInsets.only(bottom: 12),
-            decoration: pw.BoxDecoration(
-              border: pw.Border(bottom: pw.BorderSide(color: borderColor, width: 1)),
-            ),
-            child: pw.Row(
-              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-              children: [
-                pw.Row(
-                  children: [
-                    pw.Container(
-                      width: 24,
-                      height: 24,
-                      decoration: pw.BoxDecoration(
-                        color: primaryColor,
-                        borderRadius: pw.BorderRadius.circular(6),
-                      ),
-                      child: pw.Center(
-                        child: pw.Text(
-                          'B',
-                          style: pw.TextStyle(color: PdfColors.white, fontWeight: pw.FontWeight.bold, fontSize: 14),
-                        ),
-                      ),
-                    ),
-                    pw.SizedBox(width: 8),
-                    pw.Text(
-                      'Bloom',
-                      style: pw.TextStyle(
-                        color: darkInk,
-                        fontSize: 16,
-                        fontWeight: pw.FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-                pw.Text(
-                  'Confidential Health Report - ${DateFormat('MMM d, yyyy').format(DateTime.now())}',
-                  style: pw.TextStyle(color: mutedGray, fontSize: 9),
-                ),
-              ],
-            ),
-          );
-        },
-        build: (pw.Context context) {
-          return [
-            pw.SizedBox(height: 16),
-
-            // Hero Header Banner
-            pw.Container(
-              padding: const pw.EdgeInsets.all(18),
-              decoration: pw.BoxDecoration(
-                color: lightBg,
-                borderRadius: pw.BorderRadius.circular(12),
-                border: pw.Border.all(color: borderColor),
-              ),
-              child: pw.Row(
-                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                children: [
-                  pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.start,
-                    children: [
-                      pw.Text(
-                        'Menstrual Cycle & Health Summary',
-                        style: pw.TextStyle(
-                          fontSize: 18,
-                          fontWeight: pw.FontWeight.bold,
-                          color: darkInk,
-                        ),
-                      ),
-                      pw.SizedBox(height: 4),
-                      pw.Text(
-                        'Exported on ${DateFormat('EEEE, MMMM d, yyyy').format(DateTime.now())}',
-                        style: pw.TextStyle(fontSize: 10, color: mutedGray),
-                      ),
-                    ],
-                  ),
-                  pw.Container(
-                    padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: pw.BoxDecoration(
-                      color: primaryColor,
-                      borderRadius: pw.BorderRadius.circular(16),
-                    ),
-                    child: pw.Text(
-                      isOnPeriod ? 'Period Active (Day ${currentDay ?? 1})' : 'Cycle Day ${currentDay ?? "--"}',
-                      style: pw.TextStyle(color: PdfColors.white, fontSize: 10, fontWeight: pw.FontWeight.bold),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            pw.SizedBox(height: 16),
-
-            // Key Metrics Summary Row
-            pw.Row(
-              children: [
-                _buildMetricCard('Average Cycle', '$averageCycleLength Days', primaryColor, borderColor),
-                pw.SizedBox(width: 10),
-                _buildMetricCard('Average Period', '$averagePeriodLength Days', primaryColor, borderColor),
-                pw.SizedBox(width: 10),
-                _buildMetricCard('Total Tracked', '${cycles.length} Cycles', secondaryColor, borderColor),
-              ],
-            ),
-            pw.SizedBox(height: 20),
-
-            // Section 1: Cycle History Table
-            pw.Text(
-              'CYCLE & PERIOD HISTORY',
-              style: pw.TextStyle(
-                fontSize: 11,
-                fontWeight: pw.FontWeight.bold,
-                color: primaryColor,
-                letterSpacing: 0.8,
-              ),
-            ),
-            pw.SizedBox(height: 8),
-
-            if (cycles.isEmpty)
-              pw.Container(
-                padding: const pw.EdgeInsets.all(16),
-                decoration: pw.BoxDecoration(
-                  border: pw.Border.all(color: borderColor),
-                  borderRadius: pw.BorderRadius.circular(8),
-                ),
-                child: pw.Center(
-                  child: pw.Text('No historical period records logged yet.', style: pw.TextStyle(color: mutedGray, fontSize: 11)),
-                ),
-              )
-            else
-              pw.Table(
-                border: pw.TableBorder.all(color: borderColor, width: 0.5),
-                columnWidths: const {
-                  0: pw.FlexColumnWidth(1.2),
-                  1: pw.FlexColumnWidth(2.5),
-                  2: pw.FlexColumnWidth(2.5),
-                  3: pw.FlexColumnWidth(1.8),
-                  4: pw.FlexColumnWidth(1.8),
-                  5: pw.FlexColumnWidth(3.0),
-                },
-                children: [
-                  pw.TableRow(
-                    decoration: pw.BoxDecoration(color: lightBg),
-                    children: [
-                      _th('#'),
-                      _th('Start Date'),
-                      _th('End Date'),
-                      _th('Period Duration'),
-                      _th('Cycle Length'),
-                      _th('Notes / Details'),
-                    ],
-                  ),
-                  ...cycles.asMap().entries.map((entry) {
-                    final idx = entry.key + 1;
-                    final c = entry.value;
-                    final isEven = idx % 2 == 0;
-
-                    return pw.TableRow(
-                      decoration: pw.BoxDecoration(color: isEven ? lightBg : PdfColors.white),
-                      children: [
-                        _td('$idx'),
-                        _td(DateFormat('MMM d, yyyy').format(c.startDate)),
-                        _td(c.endDate != null ? DateFormat('MMM d, yyyy').format(c.endDate!) : 'Ongoing'),
-                        _td(c.periodLength != null ? '${c.periodLength} days' : '${c.daysSinceStart} days (active)'),
-                        _td(c.cycleLength != null ? '${c.cycleLength} days' : '--'),
-                        _td(c.notes.isNotEmpty ? c.notes : '—'),
-                      ],
-                    );
-                  }),
-                ],
-              ),
-
-            pw.SizedBox(height: 24),
-
-            // Section 2: Daily Health & Symptom Log (Recent 15 notes)
-            if (notes.isNotEmpty) ...[
-              pw.Text(
-                'DAILY SYMPTOM & MOOD ENTRIES',
-                style: pw.TextStyle(
-                  fontSize: 11,
-                  fontWeight: pw.FontWeight.bold,
-                  color: primaryColor,
-                  letterSpacing: 0.8,
-                ),
-              ),
-              pw.SizedBox(height: 8),
-
-              pw.Table(
-                border: pw.TableBorder.all(color: borderColor, width: 0.5),
-                columnWidths: const {
-                  0: pw.FlexColumnWidth(2.5),
-                  1: pw.FlexColumnWidth(1.5),
-                  2: pw.FlexColumnWidth(1.8),
-                  3: pw.FlexColumnWidth(1.8),
-                  4: pw.FlexColumnWidth(3.5),
-                  5: pw.FlexColumnWidth(3.5),
-                },
-                children: [
-                  pw.TableRow(
-                    decoration: pw.BoxDecoration(color: lightBg),
-                    children: [
-                      _th('Date'),
-                      _th('Mood'),
-                      _th('Flow'),
-                      _th('Cramps (0-10)'),
-                      _th('Symptoms'),
-                      _th('Notes'),
-                    ],
-                  ),
-                  ...notes.take(20).map((n) {
-                    final moodText = n.mood != null ? _getMoodLabel(n.mood!) : '—';
-                    return pw.TableRow(
-                      children: [
-                        _td(DateFormat('MMM d, yyyy').format(n.date)),
-                        _td(moodText),
-                        _td(n.flowLevel ?? 'None'),
-                        _td(n.crampsSeverity > 0 ? '${n.crampsSeverity}/10' : 'None'),
-                        _td(n.symptoms.isNotEmpty ? n.symptoms.join(', ') : '—'),
-                        _td(n.content.isNotEmpty ? n.content : '—'),
-                      ],
-                    );
-                  }),
-                ],
-              ),
-              pw.SizedBox(height: 20),
+        margin: const pw.EdgeInsets.symmetric(horizontal: 46, vertical: 36),
+        maxPages: 1000,
+        header: (ctx) => pw.Padding(
+          padding: const pw.EdgeInsets.only(bottom: 24),
+          child: pw.Row(
+            children: [
+              pw.Image(logo, width: 21, height: 21),
+              pw.SizedBox(width: 6),
+              text('Bloom', strong: true, size: 16),
+              pw.Spacer(),
+              text('Exported $today', color: muted, size: 10),
             ],
-
-            // Footer note
-            pw.Container(
-              padding: const pw.EdgeInsets.all(12),
-              decoration: pw.BoxDecoration(
-                border: pw.Border.all(color: borderColor),
-                borderRadius: pw.BorderRadius.circular(8),
+          ),
+        ),
+        footer: (ctx) => pw.Padding(
+          padding: const pw.EdgeInsets.only(top: 14),
+          child: pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              text('Private health record', size: 9, color: muted),
+              text(
+                'Page ${ctx.pageNumber} of ${ctx.pagesCount}',
+                size: 9,
+                color: muted,
               ),
-              child: pw.Text(
-                'Notice: This summary is generated from your personal Bloom records for health tracking and physician consultations. All health data is encrypted and stored locally on your device.',
-                style: pw.TextStyle(fontSize: 8.5, color: mutedGray),
-              ),
-            ),
-          ];
-        },
+            ],
+          ),
+        ),
+        build: (_) => body,
       ),
     );
-
     return pdf.save();
   }
 
@@ -296,56 +314,6 @@ class PdfExportService {
     }
   }
 
-  static pw.Widget _buildMetricCard(String label, String value, PdfColor color, PdfColor border) {
-    return pw.Expanded(
-      child: pw.Container(
-        padding: const pw.EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-        decoration: pw.BoxDecoration(
-          border: pw.Border.all(color: border),
-          borderRadius: pw.BorderRadius.circular(8),
-        ),
-        child: pw.Column(
-          crossAxisAlignment: pw.CrossAxisAlignment.center,
-          children: [
-            pw.Text(
-              value,
-              style: pw.TextStyle(
-                fontSize: 14,
-                fontWeight: pw.FontWeight.bold,
-                color: color,
-              ),
-            ),
-            pw.SizedBox(height: 2),
-            pw.Text(
-              label,
-              style: pw.TextStyle(fontSize: 9, color: PdfColor.fromHex('#8C8285')),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  static pw.Widget _th(String text) {
-    return pw.Padding(
-      padding: const pw.EdgeInsets.all(6),
-      child: pw.Text(
-        text,
-        style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('#2E282A')),
-      ),
-    );
-  }
-
-  static pw.Widget _td(String text) {
-    return pw.Padding(
-      padding: const pw.EdgeInsets.all(6),
-      child: pw.Text(
-        text,
-        style: pw.TextStyle(fontSize: 8.5, color: PdfColor.fromHex('#2E282A')),
-      ),
-    );
-  }
-
   static Future<void> sharePeriodReport(
     BuildContext context, {
     required List<Cycle> cycles,
@@ -364,11 +332,9 @@ class PdfExportService {
       isOnPeriod: isOnPeriod,
     );
 
-    final filename = 'bloom_period_report_${DateFormat('yyyyMMdd').format(DateTime.now())}.pdf';
+    final filename =
+        'bloom_period_report_${DateFormat('yyyyMMdd').format(DateTime.now())}.pdf';
 
-    await Printing.sharePdf(
-      bytes: pdfBytes,
-      filename: filename,
-    );
+    await Printing.sharePdf(bytes: pdfBytes, filename: filename);
   }
 }
